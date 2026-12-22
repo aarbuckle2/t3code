@@ -15,6 +15,12 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     console.log("[server-compile-cache] Skipping untrusted bundle");
     return;
   }
+  // Fork: native Windows builds would add ~250 cache files and fail the payload file limit;
+  // official Windows builds are cross-built on Linux and never generate the cache.
+  if (process.env.T3CODE_DESKTOP_SKIP_COMPILE_CACHE === "true") {
+    console.log("[server-compile-cache] Skipping (T3CODE_DESKTOP_SKIP_COMPILE_CACHE)");
+    return;
+  }
   const targetArch = ["ia32", "x64", "armv7l", "arm64", "universal"][arch];
   const runsWithRosetta =
     electronPlatformName === "darwin" &&
