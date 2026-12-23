@@ -804,7 +804,7 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 px-[var(--sidebar-content-inset)] pt-1 pb-[var(--sidebar-content-inset)]",
+        "flex flex-col gap-2 border-t px-[var(--sidebar-content-inset)] pt-2 pb-[var(--sidebar-content-inset)]",
         className,
       )}
       data-sidebar="footer"
@@ -823,7 +823,7 @@ function SidebarContent({
 }) {
   return (
     <>
-      {fixedHeader ? <div className="w-full shrink-0">{fixedHeader}</div> : null}
+      {fixedHeader ? <div className="w-full shrink-0 border-b">{fixedHeader}</div> : null}
       <ScrollArea
         hideScrollbars
         scrollFade
