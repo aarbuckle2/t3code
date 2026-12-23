@@ -198,8 +198,12 @@ function SplitThreadPane({
       <div
         className={cn(
           "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 border-b border-border pl-3",
-          last ? "pr-32" : "pr-1",
+          !last && "pr-1",
         )}
+        // The window buttons and T3's panel toggles are pinned over the last pane's top-right corner.
+        style={
+          last ? { paddingRight: "calc(var(--workspace-controls-right) + 7.5rem)" } : undefined
+        }
       >
         <div className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-sm">
           {project ? <span className="shrink-0 text-muted-foreground">{project.title}</span> : null}
