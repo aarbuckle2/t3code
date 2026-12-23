@@ -157,3 +157,8 @@ Read the matching doc before changing code in that area; code review enforces th
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
+
+## Our fork (aarbuckle2/t3code)
+
+- Trial UI changes in the beta, not by installing. `ours\beta.ps1` runs T3 from source as its own window, using a copy of the real data in `~/.t3/beta`, and edits hot-reload within seconds. If the beta is already running, edit and let it reload; don't restart it.
+- Build and install with `ours\build-and-install.ps1` only after the user has approved the change in the beta.
