@@ -2088,6 +2088,11 @@ code {
   margin: 0.65rem 0;
 }
 
+/* Fork: agent replies read as justified text. */
+.chat-markdown:not(.user-message-markdown) :is(p, li) {
+  text-align: justify;
+}
+
 :is(.chat-markdown, .composer-tiptap) h1,
 :is(.chat-markdown, .composer-tiptap) h2,
 :is(.chat-markdown, .composer-tiptap) h3,
