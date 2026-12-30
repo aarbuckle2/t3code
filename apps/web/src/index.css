@@ -3245,3 +3245,15 @@ div.border-b > [data-slot="sidebar-group"]:has([data-sidebar-search]) {
   height: calc(var(--workspace-topbar-height) - 1px);
   min-height: 0;
 }
+
+/* Fork: the composer's only line is its top edge, in the same colour as every other divider. */
+[data-chat-composer-overlay]:not(.inset-0) [data-chat-composer-stack] *::after {
+  border: 0;
+  box-shadow: none;
+}
+[data-chat-composer-overlay]:not(.inset-0) [data-chat-composer-stack] .p-px {
+  padding: 0;
+}
+[data-chat-composer-overlay]:not(.inset-0) [data-chat-composer-main-surface] {
+  border-top-color: var(--color-border);
+}
