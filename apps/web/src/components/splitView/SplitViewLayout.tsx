@@ -58,10 +58,9 @@ export function SplitViewLayout({
   const navigate = useNavigate();
   const gt = useGT();
   const rootRef = useRef<HTMLDivElement>(null);
-  const storedPanes = useSplitViewStore((state) => state.panes);
-  const weights = useSplitViewStore((state) => state.weights);
-  const split = visibleSplit(storedPanes, mainRef);
-  const panes = split.panes;
+  const groups = useSplitViewStore((state) => state.groups);
+  const split = visibleSplit(groups, mainRef);
+  const { panes, weights } = split;
   const enteredPane = useSplitEnteredPane((state) => state.entered);
   const animations = usePanelAnimationSettings();
   const [closingPane, setClosingPane] = useState<string | null>(null);
@@ -181,7 +180,7 @@ export function SplitViewLayout({
                         const neighbourRef =
                           neighbour === undefined ? null : paneThreadRef(neighbour);
                         closeAnimated(paneId, () => {
-                          closeSplitPane(paneId);
+                          closeSplitPane(paneId, mainRef);
                           if (neighbourRef !== null) openInMain(neighbourRef);
                         });
                       }}
@@ -200,7 +199,7 @@ export function SplitViewLayout({
                   pinMainPane(mainRef);
                   openInMain(threadRef);
                 }}
-                onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId))}
+                onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId, mainRef))}
               />
             )}
             <SplitDropOverlay paneId={paneId} canSplit={canSplit} />
