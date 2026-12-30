@@ -1,8 +1,9 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { type ReactNode, useLayoutEffect } from "react";
+import { type MouseEvent, type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
+import { usePanelAnimationSettings } from "~/panelAnimations";
 import {
   animateSidebarLayoutChanges,
   sidebarMarkerId,
@@ -126,6 +127,21 @@ export function SidebarSectionHeader(props: {
       : props.marker === "snoozed-header"
         ? "snoozed"
         : "settled";
+  const animations = usePanelAnimationSettings();
+  // Collapsing waits for the section's rows to fade out; the list is flat, so they cannot stay mounted after the toggle.
+  const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const list = event.currentTarget.closest("li")?.parentElement;
+    if (!props.toggle.expanded || !animations.active || !list) {
+      props.toggle.onToggle();
+      return;
+    }
+    if (list.hasAttribute("data-collapsing-section")) return;
+    list.setAttribute("data-collapsing-section", shelf);
+    window.setTimeout(() => {
+      props.toggle.onToggle();
+      list.removeAttribute("data-collapsing-section");
+    }, animations.durationMs);
+  };
   return (
     <SortableSidebarMarker
       marker={props.marker}
@@ -137,7 +153,7 @@ export function SidebarSectionHeader(props: {
     >
       <CollapsibleSectionHeader
         data-sidebar-row={`shelf:${shelf}`}
-        onClick={props.toggle.onToggle}
+        onClick={handleToggle}
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}

@@ -25,6 +25,11 @@ export const useSplitViewStore = create<SplitViewState>()(
   }),
 );
 
+/** The pane most recently added, so only it plays the opening animation. Not persisted. */
+export const useSplitEnteredPane = create<{ readonly entered: string | null }>()(() => ({
+  entered: null,
+}));
+
 export function paneThreadRef(paneId: string): ScopedThreadRef | null {
   return paneId === MAIN_PANE ? null : parseScopedThreadKey(paneId);
 }
@@ -125,6 +130,7 @@ export function placeThreadInSplit(input: {
     };
   }
   useSplitViewStore.setState(next);
+  useSplitEnteredPane.setState({ entered: key });
   return true;
 }
 

@@ -3,11 +3,19 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import { type PointerEvent, type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { cn } from "../../lib/utils";
+import { usePanelAnimationSettings } from "../../panelAnimations";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 import { useThreadPopout } from "../../threadPopoutStore";
@@ -31,6 +39,7 @@ import {
   pinMainPane,
   placeThreadInSplit,
   resizePanes,
+  useSplitEnteredPane,
   useSplitViewStore,
   visibleSplit,
 } from "./splitViewStore";
@@ -53,6 +62,21 @@ export function SplitViewLayout({
   const weights = useSplitViewStore((state) => state.weights);
   const split = visibleSplit(storedPanes, mainRef);
   const panes = split.panes;
+  const enteredPane = useSplitEnteredPane((state) => state.entered);
+  const animations = usePanelAnimationSettings();
+  const [closingPane, setClosingPane] = useState<string | null>(null);
+  // A closing pane shrinks away first; the timer, not transitionend, ends it so a hidden window cannot strand it.
+  const closeAnimated = (paneId: string, finish: () => void) => {
+    if (!animations.active) {
+      finish();
+      return;
+    }
+    setClosingPane(paneId);
+    window.setTimeout(() => {
+      finish();
+      setClosingPane(null);
+    }, animations.durationMs);
+  };
 
   const openInMain = (threadRef: ScopedThreadRef) =>
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
@@ -85,6 +109,7 @@ export function SplitViewLayout({
     if (!leftPane || !rightPane) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
+    rootRef.current?.setAttribute("data-split-resizing", "");
     const startX = event.clientX;
     const leftPx = leftPane.getBoundingClientRect().width;
     const rightPx = rightPane.getBoundingClientRect().width;
@@ -95,6 +120,7 @@ export function SplitViewLayout({
       resizePanes(left, right, leftWeight, totalWeight - leftWeight);
     };
     const onEnd = () => {
+      rootRef.current?.removeAttribute("data-split-resizing");
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onEnd);
       handle.removeEventListener("pointercancel", onEnd);
@@ -109,13 +135,19 @@ export function SplitViewLayout({
   // Flex grow factors that total under 1 leave part of the row empty, as after closing a halved pane.
   const totalWeight = panes.reduce((sum, paneId) => sum + (weights[paneId] ?? 1), 0);
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 w-full min-w-0 overflow-x-auto">
+    <div
+      ref={rootRef}
+      data-split-root
+      className="flex h-full min-h-0 w-full min-w-0 overflow-x-auto"
+    >
       {panes.flatMap((paneId, index) => {
         const threadRef = paneId === split.main ? null : paneThreadRef(paneId);
         const pane = (
           <div
             key={paneId}
             {...splitPaneProps(paneId)}
+            data-split-entering={paneId === enteredPane ? "" : undefined}
+            data-split-closing={paneId === closingPane ? "" : undefined}
             data-split-main={
               paneId === split.main && panes.length > 1 && paneId !== MAIN_PANE ? "" : undefined
             }
@@ -148,8 +180,10 @@ export function SplitViewLayout({
                         const neighbour = panes[index + 1] ?? panes[index - 1];
                         const neighbourRef =
                           neighbour === undefined ? null : paneThreadRef(neighbour);
-                        closeSplitPane(paneId);
-                        if (neighbourRef !== null) openInMain(neighbourRef);
+                        closeAnimated(paneId, () => {
+                          closeSplitPane(paneId);
+                          if (neighbourRef !== null) openInMain(neighbourRef);
+                        });
                       }}
                     >
                       <XIcon />
@@ -166,7 +200,7 @@ export function SplitViewLayout({
                   pinMainPane(mainRef);
                   openInMain(threadRef);
                 }}
-                onClose={() => closeSplitPane(paneId)}
+                onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId))}
               />
             )}
             <SplitDropOverlay paneId={paneId} canSplit={canSplit} />
@@ -235,7 +269,7 @@ function SplitThreadPane({
     <>
       <div
         className={cn(
-          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 border-b border-border pl-1",
+          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 bg-background pl-1",
           !last && "pr-1",
           first && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
