@@ -2,7 +2,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { Columns2Icon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { type PointerEvent, type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
@@ -259,17 +259,6 @@ function SplitThreadPane({
           {project ? <span className="shrink-0 text-muted-foreground">{project.title}</span> : null}
           {project ? <span className="text-muted-foreground">/</span> : null}
           <span className="truncate font-medium">{shell?.title ?? gt`Thread`}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Make this the main thread`}
-            title={gt`Make this the main thread`}
-            onClick={onMakeMain}
-          >
-            <Columns2Icon />
-          </Button>
         </div>
       </div>
       {shell === null ? (
