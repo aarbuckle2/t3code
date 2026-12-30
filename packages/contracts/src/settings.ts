@@ -1675,6 +1675,13 @@ export const ServerSettings = Schema.Struct({
   defaultSidebarRowLayoutSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
+  /** Fork: client settings an agent set. Clients adopt them once per set, like the default theme. */
+  agentClientSettings: Schema.Record(Schema.String, Schema.Unknown).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  agentClientSettingsSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
   environmentIcon: ForwardCompatibleNullable(EnvironmentMachineKind).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2424,6 +2431,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(Schema.String, Schema.Array(Schema.String)),
   ),
   defaultSidebarRowLayoutSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  agentClientSettings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  agentClientSettingsSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   environmentName: Schema.optionalKey(EnvironmentName),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
@@ -2508,6 +2517,8 @@ export const ClientServerSettingsPatch = ServerSettingsPatch.mapFields(
     "defaultAppearanceSetAt",
     "defaultSidebarRowLayout",
     "defaultSidebarRowLayoutSetAt",
+    "agentClientSettings",
+    "agentClientSettingsSetAt",
   ]),
 );
 

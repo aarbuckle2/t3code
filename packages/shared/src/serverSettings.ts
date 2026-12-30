@@ -602,6 +602,10 @@ export function applyServerSettingsPatch(
     ...(patch.defaultSidebarRowLayout !== undefined
       ? { defaultSidebarRowLayout: patch.defaultSidebarRowLayout }
       : {}),
+    // Replaced whole like the layout, so a set carries only what that set changed.
+    ...(patch.agentClientSettings !== undefined
+      ? { agentClientSettings: patch.agentClientSettings }
+      : {}),
     ...(patch.worktreesDirectory !== undefined &&
     patch.worktreesDirectory !== current.worktreesDirectory
       ? {
