@@ -106,6 +106,8 @@ export function SplitViewLayout({
 
   const canSplit = panes.length < MAX_PANES;
   const lastPane = panes.at(-1);
+  // Flex grow factors that total under 1 leave part of the row empty, as after closing a halved pane.
+  const totalWeight = panes.reduce((sum, paneId) => sum + (weights[paneId] ?? 1), 0);
   return (
     <div ref={rootRef} className="flex h-full min-h-0 w-full min-w-0 overflow-x-auto">
       {panes.flatMap((paneId, index) => {
@@ -118,7 +120,7 @@ export function SplitViewLayout({
               "relative flex min-h-0 min-w-64 basis-0 flex-col",
               index > 0 && "border-l border-border",
             )}
-            style={{ flexGrow: weights[paneId] ?? 1 }}
+            style={{ flexGrow: ((weights[paneId] ?? 1) / totalWeight) * panes.length }}
           >
             {threadRef === null ? (
               children
