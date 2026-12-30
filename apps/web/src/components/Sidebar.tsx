@@ -270,7 +270,7 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { SidebarChromeFooter } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -3740,7 +3740,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
-      <SidebarChromeHeader isElectron={isElectron} />
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
@@ -3755,7 +3754,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )}
         fixedHeader={
           <SidebarGroup
-            className="z-[1]"
+            className="z-[1] h-[var(--workspace-topbar-height)] justify-center"
             onBlur={(event) => {
               const next = event.relatedTarget;
               if (

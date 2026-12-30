@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
+  useState,
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -52,6 +53,9 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const [searchHasFocus, setSearchHasFocus] = useState(false);
+  // Fork: the field shows only while in use, so the row is icons until search is asked for.
+  const searchOpen = searchHasFocus || searchQuery !== "";
   const resultsVisible = searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists =
@@ -61,8 +65,18 @@ export function SidebarThreadHeader({
     : gt`New thread`;
 
   return (
-    <div className="isolate flex items-center gap-1">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+    // The window drags by this row now that the title row above it is gone.
+    <div className="drag-region isolate flex items-center">
+      {/* The window's own sidebar toggle floats here. */}
+      <div aria-hidden className="mr-1 size-7 shrink-0" />
+      <div
+        data-sidebar-search=""
+        data-open={searchOpen || undefined}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSearchHasFocus(false);
+        }}
+        className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70"
+      >
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
           ref={searchInputRef}
@@ -71,7 +85,10 @@ export function SidebarThreadHeader({
           dir={textDirection(searchQuery) ?? "auto"}
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
-          onFocus={onSearchFocus}
+          onFocus={() => {
+            setSearchHasFocus(true);
+            onSearchFocus();
+          }}
           onKeyDown={onSearchKeyDown}
           placeholder={gt({ context: "search field placeholder" })`Search`}
           aria-label={gt`Search threads`}
@@ -102,7 +119,18 @@ export function SidebarThreadHeader({
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center">
+      <div
+        data-sidebar-search-actions=""
+        data-collapsed={searchOpen || undefined}
+        inert={searchOpen}
+        className="flex shrink-0 items-center overflow-hidden"
+      >
+        <SidebarHeaderIconButton
+          label={gt`Search threads`}
+          onClick={() => searchInputRef.current?.focus()}
+        >
+          <SearchIcon />
+        </SidebarHeaderIconButton>
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}

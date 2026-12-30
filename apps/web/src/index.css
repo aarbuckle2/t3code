@@ -2934,7 +2934,7 @@ code {
   outline: none;
 }
 
-/* Fork: sidebar threads that share a split draw as one card. */
+/* Fork: sidebar threads that share a split draw as one card. The value tells neighbouring splits apart. */
 [data-split-member] > [data-sidebar-row] {
   --split-edge-top: inset 0 1px 0 var(--color-primary);
   --split-edge-bottom: inset 0 -1px 0 var(--color-primary);
@@ -2947,19 +2947,31 @@ code {
 [data-split-member] > [data-sidebar-row]:not([aria-current]) {
   background-color: var(--color-sidebar-row-hover);
 }
-[data-split-member]:has(+ [data-split-member]) {
+[data-split-member="0"]:has(+ [data-split-member="0"]),
+[data-split-member="1"]:has(+ [data-split-member="1"]),
+[data-split-member="2"]:has(+ [data-split-member="2"]),
+[data-split-member="3"]:has(+ [data-split-member="3"]) {
   padding-bottom: 0;
 }
-[data-split-member]:has(+ [data-split-member]) > [data-sidebar-row] {
+[data-split-member="0"]:has(+ [data-split-member="0"]) > [data-sidebar-row],
+[data-split-member="1"]:has(+ [data-split-member="1"]) > [data-sidebar-row],
+[data-split-member="2"]:has(+ [data-split-member="2"]) > [data-sidebar-row],
+[data-split-member="3"]:has(+ [data-split-member="3"]) > [data-sidebar-row] {
   --split-edge-bottom: 0 0 transparent;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
-[data-split-member] + [data-split-member] {
+[data-split-member="0"] + [data-split-member="0"],
+[data-split-member="1"] + [data-split-member="1"],
+[data-split-member="2"] + [data-split-member="2"],
+[data-split-member="3"] + [data-split-member="3"] {
   margin-top: -1px;
   padding-top: 0;
 }
-[data-split-member] + [data-split-member] > [data-sidebar-row] {
+[data-split-member="0"] + [data-split-member="0"] > [data-sidebar-row],
+[data-split-member="1"] + [data-split-member="1"] > [data-sidebar-row],
+[data-split-member="2"] + [data-split-member="2"] > [data-sidebar-row],
+[data-split-member="3"] + [data-split-member="3"] > [data-sidebar-row] {
   --split-edge-top: 0 0 transparent;
   border-top: 1px solid var(--color-border);
   border-top-left-radius: 0;
@@ -3039,4 +3051,23 @@ code {
 }
 [data-chat-composer-stack] {
   padding-bottom: 4px;
+}
+
+/* Fork: sidebar search is an icon until used, then the field takes the row from the other icons. */
+[data-sidebar-search]:not([data-open]) {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-sidebar-search-actions] {
+  max-width: 8rem;
+}
+[data-sidebar-search-actions][data-collapsed] {
+  max-width: 0;
+  opacity: 0;
+}
+[data-panel-animations="true"] [data-sidebar-search],
+[data-panel-animations="true"] [data-sidebar-search-actions] {
+  transition:
+    opacity var(--panel-animation-duration) ease-out,
+    max-width var(--panel-animation-duration) ease-out;
 }
