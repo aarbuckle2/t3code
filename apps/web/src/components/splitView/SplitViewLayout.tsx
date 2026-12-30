@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 import { useThreadPopout } from "../../threadPopoutStore";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
@@ -115,6 +116,9 @@ export function SplitViewLayout({
           <div
             key={paneId}
             {...splitPaneProps(paneId)}
+            data-split-main={
+              paneId === split.main && panes.length > 1 && paneId !== MAIN_PANE ? "" : undefined
+            }
             className={cn(
               "relative flex min-h-0 min-w-64 basis-0 flex-col",
               index > 0 && "border-l border-border",
@@ -128,13 +132,12 @@ export function SplitViewLayout({
                 {children}
                 {panes.length > 1 && paneId !== MAIN_PANE ? (
                   <div
-                    className="absolute top-0 z-20 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]"
-                    style={{
-                      right:
-                        paneId === lastPane
-                          ? "calc(var(--workspace-controls-right) + 7.5rem)"
-                          : "0.25rem",
-                    }}
+                    className={cn(
+                      "absolute top-0 left-1 z-20 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
+                      // Past the sidebar toggle, which sits over the first pane while the sidebar is collapsed.
+                      index === 0 &&
+                        "[[data-sidebar-state=collapsed]_&]:left-[var(--workspace-titlebar-content-left)]",
+                    )}
                   >
                     <Button
                       variant="ghost"
@@ -157,6 +160,7 @@ export function SplitViewLayout({
             ) : (
               <SplitThreadPane
                 threadRef={threadRef}
+                first={index === 0}
                 last={paneId === lastPane}
                 onMakeMain={() => {
                   pinMainPane(mainRef);
@@ -203,11 +207,13 @@ function SplitDropOverlay({ paneId, canSplit }: { paneId: string; canSplit: bool
 
 function SplitThreadPane({
   threadRef,
+  first,
   last,
   onMakeMain,
   onClose,
 }: {
   readonly threadRef: ScopedThreadRef;
+  readonly first: boolean;
   readonly last: boolean;
   readonly onMakeMain: () => void;
   readonly onClose: () => void;
@@ -229,14 +235,26 @@ function SplitThreadPane({
     <>
       <div
         className={cn(
-          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 border-b border-border pl-3",
+          "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 border-b border-border pl-1",
           !last && "pr-1",
+          first && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         // The window buttons and T3's panel toggles are pinned over the last pane's top-right corner.
         style={
           last ? { paddingRight: "calc(var(--workspace-controls-right) + 7.5rem)" } : undefined
         }
       >
+        <div className="flex shrink-0 items-center [-webkit-app-region:no-drag]">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Close split pane`}
+            title={gt`Close split pane`}
+            onClick={onClose}
+          >
+            <XIcon />
+          </Button>
+        </div>
         <div className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-sm">
           {project ? <span className="shrink-0 text-muted-foreground">{project.title}</span> : null}
           {project ? <span className="text-muted-foreground">/</span> : null}
@@ -251,15 +269,6 @@ function SplitThreadPane({
             onClick={onMakeMain}
           >
             <Columns2Icon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Close split pane`}
-            title={gt`Close split pane`}
-            onClick={onClose}
-          >
-            <XIcon />
           </Button>
         </div>
       </div>

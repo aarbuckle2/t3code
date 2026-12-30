@@ -2965,3 +2965,12 @@ code {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+
+/* Fork: leaves room at the left of the main split pane's header for its close button. */
+[data-split-main] [data-chat-header] {
+  margin-left: 1.75rem;
+}
+/* Only the first pane sits under the collapsed sidebar's toggle. */
+[data-split-main]:not(:first-child) [data-chat-header] {
+  padding-left: 0.5rem;
+}
