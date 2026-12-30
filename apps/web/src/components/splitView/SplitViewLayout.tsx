@@ -23,6 +23,7 @@ import {
   useSplitDropHover,
 } from "./splitDrop";
 import {
+  MAIN_PANE,
   MAX_PANES,
   closeSplitPane,
   paneThreadRef,
@@ -45,6 +46,7 @@ export function SplitViewLayout({
   readonly children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const gt = useGT();
   const rootRef = useRef<HTMLDivElement>(null);
   const storedPanes = useSplitViewStore((state) => state.panes);
   const weights = useSplitViewStore((state) => state.weights);
@@ -116,11 +118,42 @@ export function SplitViewLayout({
             className={cn(
               "relative flex min-h-0 min-w-64 basis-0 flex-col",
               index > 0 && "border-l border-border",
+              // The main pane's panel toggles are pinned over the last pane, which would otherwise cover them.
+              paneId === split.main && "z-1",
             )}
             style={{ flexGrow: ((weights[paneId] ?? 1) / totalWeight) * panes.length }}
           >
             {threadRef === null ? (
-              children
+              <>
+                {children}
+                {panes.length > 1 && paneId !== MAIN_PANE ? (
+                  <div
+                    className="absolute top-0 z-20 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]"
+                    style={{
+                      right:
+                        paneId === lastPane
+                          ? "calc(var(--workspace-controls-right) + 7.5rem)"
+                          : "0.25rem",
+                    }}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={gt`Close split pane`}
+                      title={gt`Close split pane`}
+                      onClick={() => {
+                        const neighbour = panes[index + 1] ?? panes[index - 1];
+                        const neighbourRef =
+                          neighbour === undefined ? null : paneThreadRef(neighbour);
+                        closeSplitPane(paneId);
+                        if (neighbourRef !== null) openInMain(neighbourRef);
+                      }}
+                    >
+                      <XIcon />
+                    </Button>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <SplitThreadPane
                 threadRef={threadRef}

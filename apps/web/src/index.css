@@ -2936,7 +2936,13 @@ code {
 
 /* Fork: sidebar threads that share a split draw as one card. */
 [data-split-member] > [data-sidebar-row] {
-  box-shadow: inset 2px 0 0 var(--color-primary);
+  --split-edge-top: inset 0 1px 0 var(--color-primary);
+  --split-edge-bottom: inset 0 -1px 0 var(--color-primary);
+  box-shadow:
+    inset 1px 0 0 var(--color-primary),
+    inset -1px 0 0 var(--color-primary),
+    var(--split-edge-top),
+    var(--split-edge-bottom);
 }
 [data-split-member] > [data-sidebar-row]:not([aria-current]) {
   background-color: var(--color-sidebar-row-hover);
@@ -2945,6 +2951,7 @@ code {
   padding-bottom: 0;
 }
 [data-split-member]:has(+ [data-split-member]) > [data-sidebar-row] {
+  --split-edge-bottom: 0 0 transparent;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
@@ -2953,6 +2960,7 @@ code {
   padding-top: 0;
 }
 [data-split-member] + [data-split-member] > [data-sidebar-row] {
+  --split-edge-top: 0 0 transparent;
   border-top: 1px solid var(--color-border);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
