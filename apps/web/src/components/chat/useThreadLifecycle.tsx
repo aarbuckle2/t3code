@@ -1,3 +1,4 @@
+import { TRIAGE_OFFERED } from "../../fork/triage";
 import { type M, msg, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -678,7 +679,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     : null;
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
   const settledAt = activeThreadShell?.settledAt ?? null;
-  const threadStatusLine = activeThreadSnoozed ? (
+  const threadStatusLine = !TRIAGE_OFFERED ? null : activeThreadSnoozed ? (
     limitRecoveryHoldsSnooze ? null : (
       <SnoozedThreadStatusLine
         snoozedUntil={snoozedUntil}
@@ -748,6 +749,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       }
     },
     "thread.settle": ({ event }) => {
+      if (!TRIAGE_OFFERED) return false;
       if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
         return false;
       if (!threadTriagePermitted(environmentId)) return false;

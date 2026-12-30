@@ -1903,6 +1903,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <li
         data-thread-item={threadKey}
         data-split-member={splitGroupSlot}
+        data-row-status={topStatus?.icon}
         data-sidebar-section={props.section}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
@@ -2173,6 +2174,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <li
       data-thread-item={threadKey}
       data-split-member={splitGroupSlot}
+      data-row-status={topStatus?.icon}
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}

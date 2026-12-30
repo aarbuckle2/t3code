@@ -48,6 +48,8 @@ const clientSettings: ClientSettings = {
   glassOpacity: 80,
   onboardingCompletedAt: null,
   panelAnimationDurationMs: 0,
+  sidebarHiddenItems: ["projects", "pullRequests", "issues", "usage"],
+  sidebarLimitsCollapsed: false,
   proactivePanelsEnabled: true,
   showSkillsInSlashMenu: false,
   persistComposerContextStrip: true,

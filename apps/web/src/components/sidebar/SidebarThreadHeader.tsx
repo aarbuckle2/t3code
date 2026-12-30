@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { cn } from "~/lib/utils";
+import { useClientSettings } from "~/hooks/useSettings";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -18,6 +19,7 @@ import { textDirection } from "~/textDirection";
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
+  navigation: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -37,6 +39,7 @@ export interface SidebarThreadHeaderProps {
 export function SidebarThreadHeader({
   hasProjects,
   projectScope,
+  navigation,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -54,6 +57,9 @@ export function SidebarThreadHeader({
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const [searchHasFocus, setSearchHasFocus] = useState(false);
+  const projectsHidden = useClientSettings((settings) =>
+    settings.sidebarHiddenItems.includes("projects"),
+  );
   // Fork: the field shows only while in use, so the row is icons until search is asked for.
   const searchOpen = searchHasFocus || searchQuery !== "";
   const resultsVisible = searchResultCount > 0;
@@ -131,7 +137,7 @@ export function SidebarThreadHeader({
         >
           <SearchIcon />
         </SidebarHeaderIconButton>
-        {hasProjects ? projectScope : null}
+        {hasProjects && !projectsHidden ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
           tooltip={
@@ -153,6 +159,7 @@ export function SidebarThreadHeader({
         >
           <SquarePenIcon />
         </SidebarHeaderIconButton>
+        {navigation}
       </div>
     </div>
   );

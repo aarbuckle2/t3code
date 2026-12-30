@@ -1,3 +1,4 @@
+import { TRIAGE_OFFERED } from "../fork/triage";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -138,9 +139,10 @@ export function useThreadActionMenu(input: {
     const now = new Date();
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const supports = {
-      settlement: configLoaded,
-      autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
-      snooze: configLoaded,
+      settlement: TRIAGE_OFFERED && configLoaded,
+      autoSettleOptOut:
+        TRIAGE_OFFERED && readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
+      snooze: TRIAGE_OFFERED && configLoaded,
       pinning: configLoaded,
       titleRegeneration: configLoaded,
     };

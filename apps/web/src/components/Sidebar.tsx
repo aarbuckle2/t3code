@@ -270,7 +270,8 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import { SidebarChromeFooter } from "./sidebar/SidebarChrome";
+import { TRIAGE_OFFERED } from "../fork/triage";
+import { SidebarChromeFooter, SidebarNavigationButtons } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -563,11 +564,13 @@ function useSidebarThreads(input: {
   );
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  const [settledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
+  const [settledShelfExpandedStored, setSettledShelfExpanded] = useLocalStorage(
     SETTLED_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
+  // Fork: with no Settled section to open, threads settled in the past always show in the list.
+  const settledShelfExpanded = TRIAGE_OFFERED ? settledShelfExpandedStored : true;
   const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
     SNOOZED_SHELF_EXPANDED_KEY,
     false,
@@ -2641,6 +2644,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const planDrop = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
     if (target === null) return null;
+    if (!TRIAGE_OFFERED && target.section === "settled") return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
@@ -3060,7 +3064,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ...(unpinMenuItem
                 ? [{ ...unpinMenuItem, disabled: !canOperateThreads(pinnedSelectedThreads) }]
                 : []),
-              ...(canSnoozeSelection
+              ...(TRIAGE_OFFERED && canSnoozeSelection
                 ? [
                     {
                       id: "snooze",
@@ -3083,11 +3087,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     },
                   ]
                 : []),
-              {
-                id: "settle",
-                label: gt`Settle (${{ count: settlingThreads.length }})`,
-                disabled: settlingThreads.length === 0 || !canOperateThreads(settlingThreads, true),
-              },
+              ...(TRIAGE_OFFERED
+                ? [
+                    {
+                      id: "settle",
+                      label: gt`Settle (${{ count: settlingThreads.length }})`,
+                      disabled:
+                        settlingThreads.length === 0 || !canOperateThreads(settlingThreads, true),
+                    },
+                  ]
+                : []),
               ...(markUnreadThreads.length > 0
                 ? [
                     {
@@ -3417,8 +3426,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                   : {}),
                 supports: {
-                  settlement: configLoaded,
-                  snooze: configLoaded,
+                  settlement: TRIAGE_OFFERED && configLoaded,
+                  snooze: TRIAGE_OFFERED && configLoaded,
                   pinning: configLoaded,
                   titleRegeneration: configLoaded,
                 },
@@ -3787,6 +3796,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
               }
+              navigation={<SidebarNavigationButtons />}
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
@@ -4131,8 +4141,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 ? "unsettle"
                                 : "settle"
                           }
-                          settlementSupported={serverConfigs.has(thread.environmentId)}
-                          snoozeSupported={serverConfigs.has(thread.environmentId)}
+                          // Fork: settle and snooze are not offered.
+                          settlementSupported={false}
+                          snoozeSupported={false}
                           pinningSupported={serverConfigs.has(thread.environmentId)}
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={thread.pinnedAt != null}
@@ -4451,9 +4462,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
-                              )}
+                              // Fork: settled threads follow the rest as one list, with no section of their own.
+                              className="hidden"
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}

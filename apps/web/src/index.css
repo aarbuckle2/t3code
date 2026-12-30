@@ -3059,7 +3059,7 @@ code {
   pointer-events: none;
 }
 [data-sidebar-search-actions] {
-  max-width: 8rem;
+  max-width: 14rem;
 }
 [data-sidebar-search-actions][data-collapsed] {
   max-width: 0;
@@ -3070,4 +3070,77 @@ code {
   transition:
     opacity var(--panel-animation-duration) ease-out,
     max-width var(--panel-animation-duration) ease-out;
+}
+
+/* Fork: each pane's header is glass over the top of its chat, so text scrolls behind it. */
+[data-glass-header] {
+  position: relative;
+  z-index: 25;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+  @apply glass-backdrop;
+}
+[data-glass-header] + div {
+  margin-top: calc(-1 * var(--workspace-topbar-height));
+}
+[data-glass-header] + div .messages-timeline-scroll {
+  padding-top: var(--workspace-topbar-height);
+  /* The stock fade would erase the text the glass is there to show. */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Fork: the sidebar usage section folds like the thread sections. */
+[data-sidebar-usage-body] {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+[data-sidebar-usage-body][data-collapsed] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+[data-sidebar-usage-chevron][data-collapsed] {
+  rotate: -90deg;
+}
+[data-panel-animations="true"] [data-sidebar-usage-body] {
+  transition:
+    grid-template-rows var(--panel-animation-duration) ease-out,
+    opacity var(--panel-animation-duration) ease-out;
+}
+[data-panel-animations="true"] [data-sidebar-usage-chevron] {
+  transition: rotate var(--panel-animation-duration) ease-out;
+}
+
+/* Fork: the project name on a sidebar row is enough; its initials badge is dropped. */
+[data-thread-item] [data-slot="project-monogram"],
+[data-testid="sidebar-draft-row"] [data-slot="project-monogram"] {
+  display: none;
+}
+
+/* Fork: a sidebar row's border takes the colour of what its thread is doing. */
+[data-row-status] > [data-sidebar-row] {
+  border: 1px solid color-mix(in srgb, var(--row-status-color) 55%, transparent);
+}
+[data-panel-animations="true"] [data-thread-item] > [data-sidebar-row] {
+  transition: border-color var(--panel-animation-duration) ease-out;
+}
+[data-row-status="working"],
+[data-row-status="woke"] {
+  --row-status-color: var(--info);
+}
+[data-row-status="done"] {
+  --row-status-color: var(--success);
+}
+[data-row-status="approval"],
+[data-row-status="input"],
+[data-row-status="action"],
+[data-row-status="request"] {
+  --row-status-color: var(--warning);
+}
+[data-row-status="failed"] {
+  --row-status-color: var(--error);
+}
+[data-row-status="waiting"],
+[data-row-status="connection"] {
+  --row-status-color: var(--muted-foreground);
 }

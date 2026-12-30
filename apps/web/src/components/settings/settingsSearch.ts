@@ -539,6 +539,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Snooze options"),
     to: "/settings/threads",
     searchTerms: [msg("snooze presets times later tonight tomorrow next week remind")],
+    requiresThreadAutoSettlement: true,
     environmentOnly: true,
     scope: "environment-defaults",
   },
@@ -547,6 +548,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Snooze until limits reset"),
     to: "/settings/threads",
     searchTerms: [msg("usage quota rate limit reset wake recover continue")],
+    requiresThreadAutoSettlement: true,
   },
   {
     id: "auto-resume-limited-threads",

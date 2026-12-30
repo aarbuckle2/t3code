@@ -1,3 +1,4 @@
+import { TRIAGE_OFFERED } from "../../fork/triage";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -533,56 +534,61 @@ export function SidebarThreadGroup(props: {
               {section === "pinned" ? <T>Unpin group</T> : <T>Pin group</T>}
             </MenuItem>
           ) : null}
-          <MenuItem disabled={!props.canSettle} onClick={props.onSettle}>
-            {settled ? <Undo2Icon /> : <CircleCheckIcon />}
-            {settled ? <T>Reopen group</T> : <T>Settle group</T>}
-          </MenuItem>
-          {snoozed ? (
-            <MenuItem disabled={!props.canSettle} onClick={props.onWake}>
-              <AlarmClockOffIcon />
-              <T>Wake group</T>
-            </MenuItem>
-          ) : (
-            <MenuSub>
-              <MenuSubTrigger
-                disabled={
-                  !props.canSettle || !members.every((t) => canSnooze(t, { now: snoozeGateNow }))
-                }
-              >
-                <ClockIcon />
-                <T>Snooze group</T>
-              </MenuSubTrigger>
-              <MenuSubPopup>
-                {presets.map((preset) => (
-                  <MenuItem
-                    key={preset.id}
-                    onClick={() => {
-                      const choice = pickSnoozePreset(
-                        presets,
-                        preset.id,
-                        props.timestampFormat,
-                        environmentId,
-                        m,
-                      );
-                      if (choice) props.onSnooze(choice);
-                    }}
-                  >
-                    {preset.label}
-                    <MenuItemDetail>{preset.whenLabel}</MenuItemDetail>
-                  </MenuItem>
-                ))}
-                {presets.length ? <MenuSeparator /> : null}
-                <MenuItem
-                  onClick={async () => {
-                    const choice = await requestCustomSnooze();
-                    if (choice) props.onSnooze(choice);
-                  }}
-                >
-                  <T>Custom…</T>
+          {TRIAGE_OFFERED ? (
+            <>
+              <MenuItem disabled={!props.canSettle} onClick={props.onSettle}>
+                {settled ? <Undo2Icon /> : <CircleCheckIcon />}
+                {settled ? <T>Reopen group</T> : <T>Settle group</T>}
+              </MenuItem>
+              {snoozed ? (
+                <MenuItem disabled={!props.canSettle} onClick={props.onWake}>
+                  <AlarmClockOffIcon />
+                  <T>Wake group</T>
                 </MenuItem>
-              </MenuSubPopup>
-            </MenuSub>
-          )}
+              ) : (
+                <MenuSub>
+                  <MenuSubTrigger
+                    disabled={
+                      !props.canSettle ||
+                      !members.every((t) => canSnooze(t, { now: snoozeGateNow }))
+                    }
+                  >
+                    <ClockIcon />
+                    <T>Snooze group</T>
+                  </MenuSubTrigger>
+                  <MenuSubPopup>
+                    {presets.map((preset) => (
+                      <MenuItem
+                        key={preset.id}
+                        onClick={() => {
+                          const choice = pickSnoozePreset(
+                            presets,
+                            preset.id,
+                            props.timestampFormat,
+                            environmentId,
+                            m,
+                          );
+                          if (choice) props.onSnooze(choice);
+                        }}
+                      >
+                        {preset.label}
+                        <MenuItemDetail>{preset.whenLabel}</MenuItemDetail>
+                      </MenuItem>
+                    ))}
+                    {presets.length ? <MenuSeparator /> : null}
+                    <MenuItem
+                      onClick={async () => {
+                        const choice = await requestCustomSnooze();
+                        if (choice) props.onSnooze(choice);
+                      }}
+                    >
+                      <T>Custom…</T>
+                    </MenuItem>
+                  </MenuSubPopup>
+                </MenuSub>
+              )}
+            </>
+          ) : null}
           <MenuSeparator />
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
             <PencilIcon />

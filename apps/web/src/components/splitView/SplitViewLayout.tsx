@@ -267,6 +267,7 @@ function SplitThreadPane({
   return (
     <>
       <div
+        data-glass-header=""
         className={cn(
           "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 bg-background pl-1",
           !last && "pr-1",

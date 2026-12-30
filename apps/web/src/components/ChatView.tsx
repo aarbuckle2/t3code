@@ -388,6 +388,15 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { AddComponentMenu } from "../fork/AddComponentMenu";
+import {
+  FileDiffIcon,
+  FilesIcon,
+  Globe2Icon,
+  MessagesSquareIcon,
+  SmartphoneIcon,
+  TerminalSquareIcon,
+} from "lucide-react";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -395,7 +404,6 @@ import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
 import {
-  PanelLayoutControls,
   type PanelLayoutControlsProps,
   RightPanelMaximizeControl,
   WorkspaceTitlebarControls,
@@ -4124,8 +4132,61 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  // Fork: the terminal and right-panel toggles give way to one add-a-component menu.
   const panelToggleControls = (
-    <PanelLayoutControls {...panelToggleControlProps} showThreadPanelControl={false} />
+    <AddComponentMenu
+      open={rightPanelOpen}
+      count={renderedRightPanelSurfaces.length}
+      onToggleOpen={panelToggleControlProps.onToggleRightPanel}
+      components={[
+        {
+          id: "browser",
+          label: gt`Browser`,
+          icon: Globe2Icon,
+          available: canOperatePreview && browserAvailable,
+          onAdd: () => createBrowserSurface(),
+        },
+        {
+          id: "terminal",
+          label: gt`Terminal`,
+          icon: TerminalSquareIcon,
+          available: activeProject !== null && canOperateTerminal,
+          onAdd: addTerminalSurfaceStable,
+        },
+        {
+          id: "files",
+          label: gt`Files`,
+          icon: FilesIcon,
+          available: activeProject !== null,
+          onAdd: addFilesSurfaceStable,
+        },
+        {
+          id: "diff",
+          label: gt`Diff`,
+          icon: FileDiffIcon,
+          available: diffAvailable,
+          onAdd: addDiffSurfaceStable,
+        },
+        {
+          id: "device",
+          label: gt({ context: "a simulator or emulator" })`Device`,
+          icon: SmartphoneIcon,
+          available: activeThreadRef !== null,
+          onAdd: addDeviceSurfaceStable,
+        },
+        ...(sideChatsOffered
+          ? [
+              {
+                id: "side-chat",
+                label: gt`Side chat`,
+                icon: MessagesSquareIcon,
+                available: sideChat.available,
+                onAdd: openSideChatStable,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
@@ -4183,6 +4244,7 @@ export default function ChatView(props: ChatViewProps) {
           <header
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
+            data-glass-header=""
             className={cn(
               "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
               isElectron
