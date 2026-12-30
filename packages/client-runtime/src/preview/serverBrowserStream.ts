@@ -22,6 +22,8 @@ export interface PreviewStreamControl {
   readonly canOperate: boolean;
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
+  /** An agent is carrying out an action on the page right now. */
+  readonly agentOperating?: boolean;
   readonly dialog: null | {
     readonly dialogId?: string;
     readonly type: string;
@@ -346,6 +348,7 @@ export function createPreviewStreamClient(
         canOperate,
         controller,
         generation,
+        agentOperating,
         dialog,
         text,
         id,
@@ -444,6 +447,7 @@ export function createPreviewStreamClient(
           canOperate,
           controller,
           generation,
+          ...(agentOperating === true ? { agentOperating: true } : {}),
           dialog,
         };
         control = nextControl;

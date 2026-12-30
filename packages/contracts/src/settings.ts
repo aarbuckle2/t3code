@@ -1705,6 +1705,13 @@ export const ServerSettings = Schema.Struct({
   agentClientSettingsSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
+  /**
+   * Fork: the split groups a person made, each a list of thread ids and `component:` owner ids.
+   * Agents of a group's threads may use that group's components.
+   */
+  componentGroups: Schema.Array(Schema.Array(Schema.String)).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   environmentIcon: ForwardCompatibleNullable(EnvironmentMachineKind).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2456,6 +2463,7 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultSidebarRowLayoutSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   agentClientSettings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   agentClientSettingsSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  componentGroups: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   environmentName: Schema.optionalKey(EnvironmentName),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),

@@ -37,9 +37,31 @@ export class SessionControl {
   private epoch = 0;
   private closed = false;
 
-  constructor(agentId: string | null, onGenerationChange: () => void = () => {}) {
+  /** Fork: when set, an agent takes the tab from the viewer holding it instead of being refused. */
+  private readonly yieldToAgent: ((viewerId: string) => Promise<void>) | null;
+
+  constructor(
+    agentId: string | null,
+    onGenerationChange: () => void = () => {},
+    yieldToAgent: ((viewerId: string) => Promise<void>) | null = null,
+  ) {
     this.agentId = agentId;
     this.onGenerationChange = onGenerationChange;
+    this.yieldToAgent = yieldToAgent;
+  }
+
+  /** True when no viewer holds the tab, after taking it from one where the fork allows. */
+  takeForAgent() {
+    const viewerId = this.owner;
+    if (viewerId === null) return true;
+    const yieldToAgent = this.yieldToAgent;
+    if (yieldToAgent === null || this.closed) return false;
+    this.changeOwner(null);
+    void this.enqueue(async () => {
+      await Promise.all(this.handoff);
+      await yieldToAgent(viewerId);
+    }).catch(() => undefined);
+    return true;
   }
 
   get controller() {
@@ -118,7 +140,7 @@ export class SessionControl {
           reason: "agentMismatch",
         }),
       );
-    if (this.owner !== null)
+    if (!this.takeForAgent())
       return Promise.reject(
         new BrowserControlInterrupted({
           message: "A human controls this tab.",

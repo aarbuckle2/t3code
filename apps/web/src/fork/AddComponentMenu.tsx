@@ -5,6 +5,8 @@ import type { ComponentType } from "react";
 import { Button } from "../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu";
 
+export const SESSION_ADD_MENU_OFFERED: boolean = false;
+
 export interface AddableComponent {
   readonly id: string;
   readonly label: string;

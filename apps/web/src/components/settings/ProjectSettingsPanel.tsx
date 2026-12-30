@@ -685,33 +685,36 @@ function ProjectDetail({
                   />
                 }
               />
-              <SettingsRow
-                title={gt`Archive`}
-                description={
-                  group.archived
-                    ? gt`Hidden from project pickers. Threads and files are kept.`
-                    : gt`Hides the project from project pickers. Threads and files are kept.`
-                }
-                control={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isOrganizing}
-                    onClick={() =>
-                      void organize(
-                        { archived: !group.archived },
-                        group.archived
-                          ? gt`Failed to unarchive project`
-                          : gt`Failed to archive project`,
-                      )
-                    }
-                  >
-                    {group.archived
-                      ? gt`Unarchive`
-                      : gt({ context: "verb, archives a project" })`Archive`}
-                  </Button>
-                }
-              />
+              {/* Fork: projects cannot be archived; one already archived can still be brought back. */}
+              {group.archived ? (
+                <SettingsRow
+                  title={gt`Archive`}
+                  description={
+                    group.archived
+                      ? gt`Hidden from project pickers. Threads and files are kept.`
+                      : gt`Hides the project from project pickers. Threads and files are kept.`
+                  }
+                  control={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isOrganizing}
+                      onClick={() =>
+                        void organize(
+                          { archived: !group.archived },
+                          group.archived
+                            ? gt`Failed to unarchive project`
+                            : gt`Failed to archive project`,
+                        )
+                      }
+                    >
+                      {group.archived
+                        ? gt`Unarchive`
+                        : gt({ context: "verb, archives a project" })`Archive`}
+                    </Button>
+                  }
+                />
+              ) : null}
             </>
           ) : null}
         </SettingsSection>

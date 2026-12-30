@@ -1,4 +1,4 @@
-import { TRIAGE_OFFERED } from "../fork/triage";
+import { THREAD_ARCHIVE_OFFERED, TRIAGE_OFFERED } from "../fork/triage";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -145,6 +145,7 @@ export function useThreadActionMenu(input: {
       snooze: TRIAGE_OFFERED && configLoaded,
       pinning: configLoaded,
       titleRegeneration: configLoaded,
+      archive: THREAD_ARCHIVE_OFFERED,
     };
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId, m);

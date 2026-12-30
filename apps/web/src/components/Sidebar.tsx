@@ -1,3 +1,4 @@
+import { useSplitViewStore } from "./splitView/splitViewStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -270,7 +271,8 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import { TRIAGE_OFFERED } from "../fork/triage";
+import { THREAD_ARCHIVE_OFFERED, TRIAGE_OFFERED } from "../fork/triage";
+import { SidebarComponents } from "../fork/components/SidebarComponents";
 import { SidebarChromeFooter, SidebarNavigationButtons } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -502,6 +504,24 @@ function threadShellKey(thread: Pick<SidebarThreadSummary, "environmentId" | "id
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
 
+function gatherSplitGroups<T extends Pick<SidebarThreadSummary, "environmentId" | "id">>(
+  threads: readonly T[],
+  groups: ReadonlyArray<{ readonly panes: ReadonlyArray<string> }>,
+): readonly T[] {
+  const groupOf = (thread: T) =>
+    groups.find((group) => group.panes.length > 1 && group.panes.includes(threadShellKey(thread)));
+  if (!threads.some((thread) => groupOf(thread) !== undefined)) return threads;
+  const placed = new Set<T>();
+  return threads.flatMap((thread) => {
+    if (placed.has(thread)) return [];
+    const group = groupOf(thread);
+    const members =
+      group === undefined ? [thread] : threads.filter((other) => groupOf(other) === group);
+    for (const member of members) placed.add(member);
+    return members;
+  });
+}
+
 const NO_DRAGGED_ORDER: readonly string[] = [];
 function resolveDraggedSettledOrder(
   drag: { readonly activeKey: string; readonly occurredAt: string },
@@ -556,8 +576,11 @@ function useSidebarThreads(input: {
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
+  // Fork: no Working section; running threads stay in the one list.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    useClientSettings((s) => s.sidebarWorkingShelfEnabled) &&
+    TRIAGE_OFFERED &&
+    folderGroups === null;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -609,8 +632,16 @@ function useSidebarThreads(input: {
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
-    partition;
+  const {
+    pinnedThreads,
+    activeThreads: sortedActiveThreads,
+    workingThreads,
+    snoozedThreads,
+    settledThreads,
+  } = partition;
+  // Fork: threads that share a split are listed together, under the first of them.
+  const splitGroups = useSplitViewStore((state) => state.groups);
+  const activeThreads = gatherSplitGroups(sortedActiveThreads, splitGroups);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -692,6 +723,7 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    activeThreads,
     workingShelfEnabled,
     threads,
     searchableThreads:
@@ -3430,6 +3462,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   snooze: TRIAGE_OFFERED && configLoaded,
                   pinning: configLoaded,
                   titleRegeneration: configLoaded,
+                  archive: THREAD_ARCHIVE_OFFERED,
                 },
                 snoozePresets,
                 confirmsDelete: confirmThreadDelete,
@@ -3743,9 +3776,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
-  const newThreadShortcutLabel =
-    shortcutLabelForCommand(keybindings, "chat.new") ??
-    (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
@@ -3799,7 +3829,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               navigation={<SidebarNavigationButtons />}
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
-              newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={!canReuseCurrentProject}
               searchInputRef={threadSearchInputRef}
@@ -4537,6 +4566,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </SidebarSortableContext>
             </DndContext>
           ) : null}
+          <SidebarComponents />
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter isElectron={isElectron} />

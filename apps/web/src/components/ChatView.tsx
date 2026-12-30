@@ -388,15 +388,8 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { AddComponentMenu } from "../fork/AddComponentMenu";
-import {
-  FileDiffIcon,
-  FilesIcon,
-  Globe2Icon,
-  MessagesSquareIcon,
-  SmartphoneIcon,
-  TerminalSquareIcon,
-} from "lucide-react";
+import { AddComponentMenu, SESSION_ADD_MENU_OFFERED } from "../fork/AddComponentMenu";
+import { FileDiffIcon, FilesIcon, MessagesSquareIcon, SmartphoneIcon } from "lucide-react";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -4054,65 +4047,105 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
-  const rightPanelContent = activeThreadRef ? (
-    <RightPanelSurfaceContent
-      surface={renderedRightPanelSurface}
-      surfaces={renderedRightPanelSurfaces}
-      activeSurfaceId={activeRightPanelSurface?.id ?? null}
-      threadRef={activeThreadRef}
-      serverThreadRef={routeKind === "server" ? routeThreadRef : null}
-      environmentId={activeThread.environmentId}
-      visible={rightPanelOpen}
-      composerDraftTarget={composerDraftTarget}
-      keybindings={keybindings}
-      previewScripts={activeProject ? activeProjectScripts : undefined}
-      workspaceMutationId={filesMutationId}
-      workspaceRevision={workspaceRevision.revision}
-      getShortcutContext={getShortcutContextStable}
-      onSendAnnotation={sendPreviewAnnotationStable}
-      onCloseSurface={closeRightPanelSurface}
-      sideChatParentPanel={sideChatParentPanel}
-      onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
-      onOpenInMainView={openSurfaceInMainView}
-      terminal={{
-        launchContext: activeTerminalLaunchContext ?? null,
-        keybindings,
-        onAddTerminalContext: addTerminalContextToDraftStable,
-        onSplitTerminal: splitPanelTerminalStable,
-        onSplitTerminalVertical: splitPanelTerminalVerticalStable,
-        onNewTerminal: addTerminalSurfaceStable,
-        onActiveTerminalChange: activatePanelTerminalStable,
-        onCloseTerminal: closePanelTerminalStable,
-        splitShortcutLabel: splitTerminalShortcutLabel ?? undefined,
-        splitVerticalShortcutLabel: splitTerminalVerticalShortcutLabel ?? undefined,
-        newShortcutLabel: newTerminalShortcutLabel ?? undefined,
-        closeShortcutLabel: closeTerminalShortcutLabel ?? undefined,
-      }}
-      pullRequest={{
-        capabilityKnown: pullRequestsCapabilityKnown,
-        supported: supportsPullRequests,
-        projectId: activeThread.projectId,
-        pullRequests: visiblePullRequests,
-        linkedPullRequest: linkedThreadPullRequest,
-        branchPullRequest: activeThreadShell?.branchPullRequest ?? activeThread.branchPullRequest,
-        onBack:
-          pullRequestsSurfaceAvailable && visiblePullRequestCount > 1
-            ? addPullRequestsSurfaceStable
-            : undefined,
-      }}
-      issuesSupported={serverConfig?.environment.capabilities.issues === true}
-      files={{
-        projectId: activeProject?.id,
-        projectName: activeProject?.title ?? null,
-        workspaceRoot: activeWorkspaceRoot,
-        availableEditors,
-        pendingSurfaceIds: pendingFileSurfaceIds,
-        onOpenFile: openFileSurfaceStable,
-        onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
-        onPendingChange: handleFilePendingChangeStable,
-      }}
-    />
-  ) : null;
+  const renderComponentPane = (paneSurface: typeof renderedRightPanelSurface) =>
+    activeThreadRef ? (
+      <RightPanelSurfaceContent
+        surface={paneSurface}
+        surfaces={renderedRightPanelSurfaces}
+        activeSurfaceId={activeRightPanelSurface?.id ?? null}
+        threadRef={activeThreadRef}
+        serverThreadRef={routeKind === "server" ? routeThreadRef : null}
+        environmentId={activeThread.environmentId}
+        visible={rightPanelOpen}
+        composerDraftTarget={composerDraftTarget}
+        keybindings={keybindings}
+        previewScripts={activeProject ? activeProjectScripts : undefined}
+        workspaceMutationId={filesMutationId}
+        workspaceRevision={workspaceRevision.revision}
+        getShortcutContext={getShortcutContextStable}
+        onSendAnnotation={sendPreviewAnnotationStable}
+        onCloseSurface={closeRightPanelSurface}
+        sideChatParentPanel={sideChatParentPanel}
+        onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
+        onOpenInMainView={openSurfaceInMainView}
+        terminal={{
+          launchContext: activeTerminalLaunchContext ?? null,
+          keybindings,
+          onAddTerminalContext: addTerminalContextToDraftStable,
+          onSplitTerminal: splitPanelTerminalStable,
+          onSplitTerminalVertical: splitPanelTerminalVerticalStable,
+          onNewTerminal: addTerminalSurfaceStable,
+          onActiveTerminalChange: activatePanelTerminalStable,
+          onCloseTerminal: closePanelTerminalStable,
+          splitShortcutLabel: splitTerminalShortcutLabel ?? undefined,
+          splitVerticalShortcutLabel: splitTerminalVerticalShortcutLabel ?? undefined,
+          newShortcutLabel: newTerminalShortcutLabel ?? undefined,
+          closeShortcutLabel: closeTerminalShortcutLabel ?? undefined,
+        }}
+        pullRequest={{
+          capabilityKnown: pullRequestsCapabilityKnown,
+          supported: supportsPullRequests,
+          projectId: activeThread.projectId,
+          pullRequests: visiblePullRequests,
+          linkedPullRequest: linkedThreadPullRequest,
+          branchPullRequest: activeThreadShell?.branchPullRequest ?? activeThread.branchPullRequest,
+          onBack:
+            pullRequestsSurfaceAvailable && visiblePullRequestCount > 1
+              ? addPullRequestsSurfaceStable
+              : undefined,
+        }}
+        issuesSupported={serverConfig?.environment.capabilities.issues === true}
+        files={{
+          projectId: activeProject?.id,
+          projectName: activeProject?.title ?? null,
+          workspaceRoot: activeWorkspaceRoot,
+          availableEditors,
+          pendingSurfaceIds: pendingFileSurfaceIds,
+          onOpenFile: openFileSurfaceStable,
+          onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
+          onPendingChange: handleFilePendingChangeStable,
+        }}
+      />
+    ) : null;
+  // Fork: open components sit side by side as panes; files share one pane, as they share one viewer.
+  const fileComponents = renderedRightPanelSurfaces.filter(
+    (surface) => surface.kind === "files" || surface.kind === "file",
+  );
+  const shownFileComponent =
+    fileComponents.find((surface) => surface.id === renderedRightPanelSurface?.id) ??
+    fileComponents.at(-1) ??
+    null;
+  const componentPanes = renderedRightPanelSurfaces.flatMap(
+    (
+      surface,
+    ): ReadonlyArray<{ key: string; surface: (typeof renderedRightPanelSurfaces)[number] }> =>
+      surface.kind === "files" || surface.kind === "file"
+        ? surface === fileComponents[0] && shownFileComponent
+          ? [{ key: "files", surface: shownFileComponent }]
+          : []
+        : [{ key: surface.id, surface }],
+  );
+  const rightPanelContent =
+    componentPanes.length <= 1 ? (
+      renderComponentPane(renderedRightPanelSurface)
+    ) : (
+      <div data-component-panes="" className="flex h-full min-h-0 w-full min-w-0 flex-1">
+        {componentPanes.map((pane) => (
+          <div
+            key={pane.key}
+            data-component-pane={pane.surface.id}
+            data-active={pane.surface.id === renderedRightPanelSurface?.id || undefined}
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col border-l border-border first:border-l-0"
+            onPointerDownCapture={() => {
+              if (pane.surface.id !== renderedRightPanelSurface?.id)
+                activateRightPanelSurfaceStable(pane.surface);
+            }}
+          >
+            {renderComponentPane(pane.surface)}
+          </div>
+        ))}
+      </div>
+    );
   const panelToggleControlProps = {
     terminalAvailable: activeProject !== null,
     terminalOpen: terminalUiState.terminalOpen,
@@ -4132,27 +4165,13 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
-  // Fork: the terminal and right-panel toggles give way to one add-a-component menu.
-  const panelToggleControls = (
+  // Fork: components are made from the sidebar's +, so the per-session menu is not offered.
+  const panelToggleControls = !SESSION_ADD_MENU_OFFERED ? null : (
     <AddComponentMenu
       open={rightPanelOpen}
       count={renderedRightPanelSurfaces.length}
       onToggleOpen={panelToggleControlProps.onToggleRightPanel}
       components={[
-        {
-          id: "browser",
-          label: gt`Browser`,
-          icon: Globe2Icon,
-          available: canOperatePreview && browserAvailable,
-          onAdd: () => createBrowserSurface(),
-        },
-        {
-          id: "terminal",
-          label: gt`Terminal`,
-          icon: TerminalSquareIcon,
-          available: activeProject !== null && canOperateTerminal,
-          onAdd: addTerminalSurfaceStable,
-        },
         {
           id: "files",
           label: gt`Files`,

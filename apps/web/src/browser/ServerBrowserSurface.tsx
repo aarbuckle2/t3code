@@ -704,6 +704,15 @@ export function ServerBrowserSurface(props: {
   );
 
   const handlePointer = (event: PointerEvent<HTMLCanvasElement>) => {
+    const held = controlRef.current;
+    // Fork: there is no control button; pressing the page takes it whenever nobody else holds it.
+    if (
+      held &&
+      held.canOperate &&
+      event.type === "pointerdown" &&
+      (held.controller === "agent" || held.controller === "unclaimed")
+    )
+      send({ type: "takeControl" });
     if (controlRef.current?.controller !== "you") return;
     // Thumb buttons drive this tab's history in handleMouseUp, never the page.
     if (historyDeltaOf(event.button) !== null) return;
@@ -967,27 +976,21 @@ export function ServerBrowserSurface(props: {
     >
       <div
         className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+          "visible relative z-20 hidden shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
           controlPosition === "bottom" ? "order-last border-t" : "border-b",
         )}
       >
         <span role="status" className="text-xs text-muted-foreground">
           {previewStreamControlLabel(control, resolve)}
         </span>
-        {control?.canOperate ? (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={control.controller === "another-viewer"}
-            onClick={() =>
-              send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
-            }
-          >
-            {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
-          </Button>
-        ) : null}
       </div>
       <div className="relative min-h-0 flex-1">
+        <div
+          aria-hidden
+          data-agent-control=""
+          data-operating={control?.agentOperating === true}
+          className="pointer-events-none absolute inset-0 z-30"
+        />
         {pdfUrl ? (
           <embed
             src={pdfUrl}

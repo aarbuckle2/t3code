@@ -257,6 +257,7 @@ export type ServerBrowserViewerOutput =
       readonly canOperate: boolean;
       readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
       readonly generation: number;
+      readonly agentOperating: boolean;
       readonly dialog: {
         readonly dialogId: string;
         readonly type: string;
@@ -361,6 +362,8 @@ interface ViewerState {
   readonly canOperate: boolean;
   readonly pressedKeys: Map<string, { key: string; code: string }>;
   readonly pressedButtons: Map<"left" | "middle" | "right", { x: number; y: number }>;
+  /** Lifts this viewer's held keys and buttons when an agent takes the tab from it. */
+  readonly yieldInput: () => Promise<void>;
   /** Handle for the guarded select under a held left press; its release offers the menu. */
   selectPress: string | null;
   /** Handle for the select and options this viewer was last offered; only that offer answers. */
@@ -769,6 +772,7 @@ const make = Effect.gen(function* () {
                 ? "agent"
                 : "unclaimed",
         generation: tab.control.generation,
+        agentOperating: tab.agentOperating,
         dialog: viewerDialogStatus(tab),
       });
   };
@@ -1288,8 +1292,13 @@ const make = Effect.gen(function* () {
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
     page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    const control = new SessionControl(snapshot.automationOwner ?? null, () =>
-      ServerBrowserPage.invalidateRefs(page),
+    const control = new SessionControl(
+      snapshot.automationOwner ?? null,
+      () => ServerBrowserPage.invalidateRefs(page),
+      async (viewerId) => {
+        broadcastControl(tab);
+        for (const viewer of tab.viewers) if (viewer.id === viewerId) await viewer.yieldInput();
+      },
     );
     let pendingFileChooserOffer = Promise.resolve();
     const tab: ServerTab = {
@@ -2106,12 +2115,9 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // Fork: a person at the page no longer bars an agent, so a tab is never reported as theirs.
   const tabOwner = (tab: ServerTab) =>
-    tab.control.controller !== null
-      ? ("human" as const)
-      : tab.control.agentId !== null
-        ? ("agent" as const)
-        : ("unclaimed" as const);
+    tab.control.agentId !== null ? ("agent" as const) : ("unclaimed" as const);
 
   const resolveReportedProfiles = (input: PreviewReportProfilesInput) => {
     const profiles = resolveBrowserProfiles(input.profiles);
@@ -3045,7 +3051,7 @@ const make = Effect.gen(function* () {
           message: "This tab has no agent owner. Ask the user to close it in the browser panel.",
           reason: "unclaimedTab",
         });
-      if (tab.control.controller !== null)
+      if (!tab.control.takeForAgent())
         throw new BrowserControlInterrupted({
           message: "A human controls this tab.",
           reason: "humanControl",
@@ -3056,7 +3062,7 @@ const make = Effect.gen(function* () {
     }
     // Resolve dialogs outside the queue, with ownership checked, to unblock waiting clicks.
     if (request.operation === "dialog") {
-      if (tab.control.controller !== null)
+      if (!tab.control.takeForAgent())
         throw new BrowserControlInterrupted({
           message: "A human controls this tab.",
           reason: "humanControl",
@@ -3094,12 +3100,15 @@ const make = Effect.gen(function* () {
           });
         const generation = tab.control.generation;
         tab.agentOperating = !READ_OPERATIONS.has(request.operation);
-        updateFileChooserInterception(tab);
+        if (tab.agentOperating) broadcastControl(tab);
+        else updateFileChooserInterception(tab);
         try {
           return await executeTabOperation(tab, request, deadlineMs);
         } finally {
+          const wasOperating = tab.agentOperating;
           tab.agentOperating = false;
-          updateFileChooserInterception(tab);
+          if (wasOperating) broadcastControl(tab);
+          else updateFileChooserInterception(tab);
           if (generation !== tab.control.generation) ServerBrowserPage.invalidateRefs(tab.page);
         }
       },
@@ -3277,7 +3286,31 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
+  // Fork: a browser grouped with the thread stands in for the thread's own. It is used when the
+  // request names one of its tabs, or names none while the thread has no tab of its own.
+  const onSharedBrowser = (request: PreviewAutomationRequest): PreviewAutomationRequest => {
+    const owners = request.sharedOwnerIds ?? [];
+    if (owners.length === 0) return request;
+    const all = [...tabs.values()];
+    const requested = request.tabId;
+    if (requested !== undefined) {
+      if (tabs.has(tabKey(request.threadId, requested))) return request;
+      const shared = all.find((tab) => tab.tabId === requested && owners.includes(tab.threadId));
+      return shared ? { ...request, threadId: shared.threadId } : request;
+    }
+    if (all.some((tab) => tab.threadId === request.threadId)) return request;
+    const shared = all
+      .filter((tab) => owners.includes(tab.threadId))
+      .sort((left, right) => right.usedAt - left.usedAt)[0];
+    return shared ? { ...request, threadId: shared.threadId } : request;
+  };
+
+  const handleRequest = (connectionId: string, original: PreviewAutomationRequest) => {
+    const request = onSharedBrowser(original);
+    return handleResolvedRequest(connectionId, request);
+  };
+
+  const handleResolvedRequest = (connectionId: string, request: PreviewAutomationRequest) =>
     Effect.tryPromise({
       try: () =>
         runOperation(request, performance.now() + request.timeoutMs).finally(() =>
@@ -3778,6 +3811,10 @@ const make = Effect.gen(function* () {
       canOperate: input.canOperate,
       pressedKeys: new Map(),
       pressedButtons: new Map(),
+      yieldInput: async () => {
+        await releaseViewerInput(viewer, session);
+        viewer.requestedSize = null;
+      },
       selectPress: null,
       selectMenu: null,
       push: (next) => {

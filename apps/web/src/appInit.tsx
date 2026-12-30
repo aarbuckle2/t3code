@@ -1,3 +1,4 @@
+import { startComponentGroupSync } from "./fork/components/syncComponentGroups";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -312,6 +313,7 @@ export function startAppServices(): AppRouter {
   startModelPreferencesMigration();
   startGitHubStarPromptSync();
   startAgentOpenedPreviews();
+  startComponentGroupSync();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();
   startBrowserProfileReporting();

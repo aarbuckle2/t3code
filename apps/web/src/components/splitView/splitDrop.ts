@@ -14,7 +14,9 @@ export interface SplitDropTarget {
 }
 
 export interface SplitDropDetail extends SplitDropTarget {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: ScopedThreadRef | null;
+  /** Set when a component, not a thread, was dropped. */
+  readonly paneKey?: string;
 }
 
 let hover: SplitDropTarget | null = null;
@@ -49,8 +51,17 @@ function resolveTarget(point: { x: number; y: number }): SplitDropTarget | null 
   if (!pane || !paneId) return null;
   const rect = pane.getBoundingClientRect();
   const edge = rect.width * EDGE_SHARE;
+  const edgeY = rect.height * EDGE_SHARE;
   const zone: SplitDropZone =
-    point.x < rect.left + edge ? "left" : point.x > rect.right - edge ? "right" : "center";
+    point.x < rect.left + edge
+      ? "left"
+      : point.x > rect.right - edge
+        ? "right"
+        : point.y < rect.top + edgeY
+          ? "top"
+          : point.y > rect.bottom - edgeY
+            ? "bottom"
+            : "center";
   return { paneId, zone };
 }
 
@@ -82,6 +93,20 @@ export function dropSplit(
     }),
   );
   return pane !== null;
+}
+
+export function dropPaneKey(point: { x: number; y: number }, paneKey: string): boolean {
+  const target = resolveTarget(point);
+  const pane = findPane(point);
+  setHover(null);
+  if (!target || !pane) return false;
+  pane.dispatchEvent(
+    new CustomEvent<SplitDropDetail>(SPLIT_DROP_EVENT, {
+      bubbles: true,
+      detail: { ...target, threadRef: null, paneKey },
+    }),
+  );
+  return true;
 }
 
 export function splitPaneProps(paneId: string) {

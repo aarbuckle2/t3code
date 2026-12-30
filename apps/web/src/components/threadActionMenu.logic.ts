@@ -131,6 +131,8 @@ export interface ThreadActionMenuState {
     readonly snooze: boolean;
     readonly pinning: boolean;
     readonly titleRegeneration: boolean;
+    /** Fork: false where threads are not archived; absent means offered. */
+    readonly archive?: boolean;
   };
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
@@ -515,11 +517,15 @@ export function buildSidebarThreadMenuItems(
       },
     ],
     [
-      {
-        id: "archive",
-        label: resolve(msg({ context: "verb, archive the thread" })`Archive`),
-        disabled: state.isRunning,
-      },
+      ...(state.supports.archive !== false
+        ? [
+            {
+              id: "archive" as const,
+              label: resolve(msg({ context: "verb, archive the thread" })`Archive`),
+              disabled: state.isRunning,
+            },
+          ]
+        : []),
       {
         id: "delete",
         label: state.confirmsDelete
@@ -693,18 +699,23 @@ export function buildThreadActionMenuItems(
       children: copyChildren(state.branch, resolve),
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
-    {
-      id: "archive",
-      label: resolve(msg("Archive thread")),
-      icon: "archive",
-      disabled: state.isRunning,
-      separatorBefore: true,
-    },
+    ...(state.supports.archive !== false
+      ? [
+          {
+            id: "archive" as const,
+            label: resolve(msg("Archive thread")),
+            icon: "archive" as const,
+            disabled: state.isRunning,
+            separatorBefore: true,
+          },
+        ]
+      : []),
     {
       id: "delete",
       label: resolve(msg({ context: "verb, delete the thread" })`Delete`),
       destructive: true,
       icon: "trash",
+      ...(state.supports.archive !== false ? {} : { separatorBefore: true }),
     },
   ];
   const items = withShortcutDetails(menuItems, state.shortcutLabel);

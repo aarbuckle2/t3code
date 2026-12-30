@@ -44,8 +44,9 @@ export interface PanelLayoutControlsProps {
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
   showThreadPanelControl = true,
-  showTerminalControl = true,
-  showRightPanelControl = true,
+  // Fork: the terminal and right-panel toggles are not shown anywhere.
+  showTerminalControl = false,
+  showRightPanelControl = false,
   terminalAvailable,
   terminalOpen,
   terminalShortcutLabel,

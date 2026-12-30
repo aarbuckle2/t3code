@@ -88,6 +88,8 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { SettingsToolkit } from "./toolkits/settings/tools.ts";
 import * as SettingsHandlers from "./toolkits/settings/handlers.ts";
+import { TerminalToolkit } from "./toolkits/terminal/tools.ts";
+import * as TerminalHandlers from "./toolkits/terminal/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
@@ -342,11 +344,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback: settings.agentFeedback.mode,
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
+      componentGroups: settings.componentGroups,
     })),
     Effect.orElseSucceed(() => ({
       agentFeedback: "off" as const,
       workflows: false,
       threadGroups: false,
+      componentGroups: [] as ReadonlyArray<ReadonlyArray<string>>,
     })),
   );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
@@ -471,7 +475,18 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { agentFeedback, workflows, threadGroups } = yield* settingsFlags;
+    const { agentFeedback, workflows, threadGroups, componentGroups } = yield* settingsFlags;
+    const callerThreadId: string | undefined = limited.thread?.threadId;
+    const sharedOwnerIds =
+      callerThreadId === undefined
+        ? []
+        : [
+            ...new Set(
+              componentGroups
+                .filter((group) => group.includes(callerThreadId))
+                .flatMap((group) => group.filter((id) => id.startsWith("component:"))),
+            ),
+          ];
     if (limited.client?.linked === true && linksDisabled !== undefined) {
       return linkedEnvironmentsOff;
     }
@@ -489,6 +504,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback,
       workflows,
       threadGroups,
+      ...(sharedOwnerIds.length > 0 ? { sharedOwnerIds } : {}),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1646,6 +1662,8 @@ const layerPreviewControlsRegistration = servedToolkitRegistration(
   PreviewControlsHandlers.layer,
 );
 
+const layerTerminalToolkit = servedToolkitRegistration(TerminalToolkit, TerminalHandlers.layer);
+
 const layerEnvironmentToolkit = servedToolkitRegistration(
   EnvironmentToolkit,
   EnvironmentHandlers.layer,
@@ -1758,6 +1776,7 @@ export const layerTools = Layer.mergeAll(
   layerThemeToolkit,
   layerHomeWidgetToolkit,
   layerPreviewControlsRegistration,
+  layerTerminalToolkit,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,

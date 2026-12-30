@@ -652,6 +652,9 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
             tabId: requestContext.tabId,
             tabIdExplicit: input.tabId !== undefined,
             agentSessionId: hostAssignmentKey(input.scope),
+            ...(input.scope.sharedOwnerIds === undefined
+              ? {}
+              : { sharedOwnerIds: input.scope.sharedOwnerIds }),
             operation: input.operation,
             input: input.input,
             timeoutMs,

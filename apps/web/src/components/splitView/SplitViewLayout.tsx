@@ -24,6 +24,8 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
+import { ComponentPane } from "../../fork/components/ComponentPane";
+import { paneComponentId } from "../../fork/components/componentsStore";
 import { Button } from "../ui/button";
 import {
   SPLIT_DROP_EVENT,
@@ -37,8 +39,10 @@ import {
   closeSplitPane,
   paneThreadRef,
   pinMainPane,
+  placePaneInSplit,
   placeThreadInSplit,
   resizePanes,
+  splitColumns,
   useSplitEnteredPane,
   useSplitViewStore,
   visibleSplit,
@@ -81,6 +85,17 @@ export function SplitViewLayout({
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
 
   const handleDrop = useEffectEvent((detail: SplitDropDetail) => {
+    if (detail.paneKey !== undefined) {
+      if (detail.paneKey !== detail.paneId)
+        placePaneInSplit({
+          key: detail.paneKey,
+          targetPane: detail.paneId,
+          zone: detail.zone === "center" ? "right" : detail.zone,
+          mainRef,
+        });
+      return;
+    }
+    if (detail.threadRef === null) return;
     if (detail.paneId === split.main && detail.zone === "center") {
       openInMain(detail.threadRef);
       return;
@@ -132,94 +147,120 @@ export function SplitViewLayout({
   const canSplit = panes.length < MAX_PANES;
   const lastPane = panes.at(-1);
   // Flex grow factors that total under 1 leave part of the row empty, as after closing a halved pane.
-  const totalWeight = panes.reduce((sum, paneId) => sum + (weights[paneId] ?? 1), 0);
+  const columns = splitColumns(panes, split.below);
+  const heads = columns.map((column) => column[0] ?? MAIN_PANE);
+  const totalWeight = heads.reduce((sum, paneId) => sum + (weights[paneId] ?? 1), 0);
   return (
     <div
       ref={rootRef}
       data-split-root
-      className="flex h-full min-h-0 w-full min-w-0 overflow-x-auto"
+      className="flex h-full min-h-0 w-full min-w-0 overflow-hidden"
     >
-      {panes.flatMap((paneId, index) => {
-        const threadRef = paneId === split.main ? null : paneThreadRef(paneId);
-        const pane = (
+      {columns.flatMap((column, columnIndex) => {
+        const head = column[0] ?? MAIN_PANE;
+        const stack = (
           <div
-            key={paneId}
-            {...splitPaneProps(paneId)}
-            data-split-entering={paneId === enteredPane ? "" : undefined}
-            data-split-closing={paneId === closingPane ? "" : undefined}
-            data-split-main={
-              paneId === split.main && panes.length > 1 && paneId !== MAIN_PANE ? "" : undefined
-            }
+            key={`column:${head}`}
+            data-split-column=""
             className={cn(
-              "relative flex min-h-0 min-w-64 basis-0 flex-col",
-              index > 0 && "border-l border-border",
-              // The main pane's panel toggles are pinned over the last pane, which would otherwise cover them.
-              paneId === split.main && "z-1",
+              "flex min-h-0 min-w-0 basis-0 flex-col",
+              columnIndex > 0 && "border-l border-border",
+              column.includes(split.main) && "z-1",
             )}
-            style={{ flexGrow: ((weights[paneId] ?? 1) / totalWeight) * panes.length }}
+            style={{ flexGrow: ((weights[head] ?? 1) / totalWeight) * heads.length }}
           >
-            {threadRef === null ? (
-              <>
-                {children}
-                {panes.length > 1 && paneId !== MAIN_PANE ? (
-                  <div
-                    className={cn(
-                      "absolute top-0 left-1 z-20 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
-                      // Past the sidebar toggle, which sits over the first pane while the sidebar is collapsed.
-                      index === 0 &&
-                        "[[data-sidebar-state=collapsed]_&]:left-[var(--workspace-titlebar-content-left)]",
-                    )}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={gt`Close split pane`}
-                      title={gt`Close split pane`}
-                      onClick={() => {
-                        const neighbour = panes[index + 1] ?? panes[index - 1];
-                        const neighbourRef =
-                          neighbour === undefined ? null : paneThreadRef(neighbour);
-                        closeAnimated(paneId, () => {
-                          closeSplitPane(paneId, mainRef);
-                          if (neighbourRef !== null) openInMain(neighbourRef);
-                        });
-                      }}
-                    >
-                      <XIcon />
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <SplitThreadPane
-                threadRef={threadRef}
-                first={index === 0}
-                last={paneId === lastPane}
-                onMakeMain={() => {
-                  pinMainPane(mainRef);
-                  openInMain(threadRef);
-                }}
-                onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId, mainRef))}
-              />
-            )}
-            <SplitDropOverlay paneId={paneId} canSplit={canSplit} />
+            {column.map((paneId, row) => renderPane(paneId, columnIndex, row))}
           </div>
         );
-        const previous = panes[index - 1];
-        if (previous === undefined) return [pane];
+        const previous = heads[columnIndex - 1];
+        if (previous === undefined) return [stack];
         return [
           <div
-            key={`resize:${previous}:${paneId}`}
+            key={`resize:${previous}:${head}`}
             role="separator"
             aria-orientation="vertical"
             className="relative z-10 -mx-0.5 w-1 shrink-0 cursor-col-resize touch-none hover:bg-primary/40"
-            onPointerDown={(event) => startResize(event, previous, paneId)}
+            onPointerDown={(event) => startResize(event, previous, head)}
           />,
-          pane,
+          stack,
         ];
       })}
     </div>
   );
+
+  function renderPane(paneId: string, index: number, row: number) {
+    const threadRef = paneId === split.main ? null : paneThreadRef(paneId);
+    const componentId = paneComponentId(paneId);
+    const pane = (
+      <div
+        key={paneId}
+        {...splitPaneProps(paneId)}
+        data-split-entering={paneId === enteredPane ? "" : undefined}
+        data-split-closing={paneId === closingPane ? "" : undefined}
+        data-split-main={
+          paneId === split.main && panes.length > 1 && paneId !== MAIN_PANE ? "" : undefined
+        }
+        className={cn(
+          "relative flex min-h-0 min-w-0 flex-1 basis-0 flex-col",
+          row > 0 && "border-t border-border",
+        )}
+      >
+        {componentId !== null ? (
+          <ComponentPane
+            componentId={componentId}
+            first={index === 0}
+            last={paneId === lastPane}
+            onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId, mainRef))}
+          />
+        ) : threadRef === null ? (
+          <>
+            {children}
+            {panes.length > 1 && paneId !== MAIN_PANE ? (
+              <div
+                className={cn(
+                  "absolute top-0 left-1 z-30 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
+                  // Past the sidebar toggle, which sits over the first pane while the sidebar is collapsed.
+                  index === 0 &&
+                    "[[data-sidebar-state=collapsed]_&]:left-[var(--workspace-titlebar-content-left)]",
+                )}
+              >
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt`Close split pane`}
+                  title={gt`Close split pane`}
+                  onClick={() => {
+                    const at = panes.indexOf(paneId);
+                    const neighbour = panes[at + 1] ?? panes[at - 1];
+                    const neighbourRef = neighbour === undefined ? null : paneThreadRef(neighbour);
+                    closeAnimated(paneId, () => {
+                      closeSplitPane(paneId, mainRef);
+                      if (neighbourRef !== null) openInMain(neighbourRef);
+                    });
+                  }}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <SplitThreadPane
+            threadRef={threadRef}
+            first={index === 0}
+            last={paneId === lastPane}
+            onMakeMain={() => {
+              pinMainPane(mainRef);
+              openInMain(threadRef);
+            }}
+            onClose={() => closeAnimated(paneId, () => closeSplitPane(paneId, mainRef))}
+          />
+        )}
+        <SplitDropOverlay paneId={paneId} canSplit={canSplit} />
+      </div>
+    );
+    return pane;
+  }
 }
 
 function SplitDropOverlay({ paneId, canSplit }: { paneId: string; canSplit: boolean }) {
@@ -232,6 +273,8 @@ function SplitDropOverlay({ paneId, canSplit }: { paneId: string; canSplit: bool
         "pointer-events-none absolute inset-y-0 z-40 m-1 rounded-md border-2 border-primary/60 bg-primary/10",
         zone === "left" && "left-0 w-1/2",
         zone === "right" && "right-0 w-1/2",
+        zone === "top" && "inset-x-0 top-0 bottom-auto h-1/2",
+        zone === "bottom" && "inset-x-0 top-auto bottom-0 h-1/2",
         zone === "center" && "inset-x-0",
       )}
     />

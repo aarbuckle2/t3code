@@ -1,6 +1,8 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
+
+import { paneComponentId } from "../../fork/components/componentsStore";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 /** The route's thread is always one pane; the others each pin a thread beside it. */
@@ -13,6 +15,8 @@ export interface SplitGroup {
   readonly panes: ReadonlyArray<string>;
   /** Relative widths by pane id; a missing entry counts as 1. */
   readonly weights: Readonly<Record<string, number>>;
+  /** Panes stacked under another: each key sits directly below the pane it names. */
+  readonly below?: Readonly<Record<string, string>>;
 }
 
 export interface SplitViewState {
@@ -20,7 +24,7 @@ export interface SplitViewState {
   readonly groups: ReadonlyArray<SplitGroup>;
 }
 
-export type SplitDropZone = "left" | "right" | "center";
+export type SplitDropZone = "left" | "right" | "center" | "top" | "bottom";
 
 const isSplit = (group: SplitGroup) => group.panes.length > 1;
 
@@ -44,7 +48,9 @@ export const useSplitEnteredPane = create<{ readonly entered: string | null }>()
 }));
 
 export function paneThreadRef(paneId: string): ScopedThreadRef | null {
-  return paneId === MAIN_PANE ? null : parseScopedThreadKey(paneId);
+  return paneId === MAIN_PANE || paneComponentId(paneId) !== null
+    ? null
+    : parseScopedThreadKey(paneId);
 }
 
 export interface VisibleSplit {
@@ -53,6 +59,21 @@ export interface VisibleSplit {
   /** The pane that holds the route's thread and the full workspace. */
   readonly main: string;
   readonly weights: Readonly<Record<string, number>>;
+  readonly below: Readonly<Record<string, string>>;
+}
+
+/** The panes as columns, left to right, each listing its panes top to bottom. */
+export function splitColumns(
+  panes: ReadonlyArray<string>,
+  below: Readonly<Record<string, string>>,
+): ReadonlyArray<ReadonlyArray<string>> {
+  const stacked = (pane: string) => {
+    const above = below[pane];
+    return above !== undefined && panes.includes(above);
+  };
+  const under = (pane: string): ReadonlyArray<string> =>
+    panes.flatMap((other) => (below[other] === pane ? [other, ...under(other)] : []));
+  return panes.filter((pane) => !stacked(pane)).map((head) => [head, ...under(head)]);
 }
 
 const SINGLE: SplitGroup = { panes: [MAIN_PANE], weights: {} };
@@ -74,13 +95,23 @@ export function visibleSplit(
   const mainKey = mainRef === null ? null : scopedThreadKey(mainRef);
   const group = groups[groupIndexFor(groups, mainKey)] ?? SINGLE;
   if (mainKey !== null && group.panes.includes(mainKey)) {
+    // A split made from a draft names the route's pane `MAIN_PANE`; show it under the thread's key.
+    const named = (pane: string) => (pane === MAIN_PANE ? mainKey : pane);
     return {
       panes: group.panes.filter((pane) => pane !== MAIN_PANE),
       main: mainKey,
       weights: group.weights,
+      below: Object.fromEntries(
+        Object.entries(group.below ?? {}).map(([pane, above]) => [named(pane), named(above)]),
+      ),
     };
   }
-  return { panes: group.panes, main: MAIN_PANE, weights: group.weights };
+  return {
+    panes: group.panes,
+    main: MAIN_PANE,
+    weights: group.weights,
+    below: group.below ?? {},
+  };
 }
 
 /** Which split the thread is in, as a small number for styling, when it shares one with another thread. */
@@ -104,6 +135,9 @@ function pinnedGroup(group: SplitGroup, mainKey: string | null): SplitGroup {
   const pin = (pane: string) => (pane === MAIN_PANE ? mainKey : pane);
   return {
     panes: shown.map(pin),
+    below: Object.fromEntries(
+      Object.entries(group.below ?? {}).map(([pane, above]) => [pin(pane), pin(above)]),
+    ),
     weights: Object.fromEntries(
       shown.flatMap((pane) => {
         const weight = group.weights[pane];
@@ -115,7 +149,18 @@ function pinnedGroup(group: SplitGroup, mainKey: string | null): SplitGroup {
 
 function withoutPane(group: SplitGroup, paneId: string): SplitGroup {
   const { [paneId]: _removed, ...weights } = group.weights;
-  return { panes: group.panes.filter((pane) => pane !== paneId), weights };
+  const { [paneId]: above, ...rest } = group.below ?? {};
+  // Whatever sat under the removed pane moves up into its place.
+  const below = Object.fromEntries(
+    Object.entries(rest).flatMap(([pane, over]) =>
+      over !== paneId
+        ? [[pane, over] as const]
+        : above === undefined
+          ? []
+          : [[pane, above] as const],
+    ),
+  );
+  return { panes: group.panes.filter((pane) => pane !== paneId), weights, below };
 }
 
 /**
@@ -156,7 +201,43 @@ export function placeThreadInSplit(input: {
   readonly zone: SplitDropZone;
   readonly mainRef: ScopedThreadRef | null;
 }): boolean {
-  const key = scopedThreadKey(input.threadRef);
+  return placePaneInSplit({ ...input, key: scopedThreadKey(input.threadRef) });
+}
+
+/** Puts a component beside the last pane of the split the route's thread is in. */
+export function showComponentPane(key: string, mainRef: ScopedThreadRef | null): boolean {
+  const { panes } = visibleSplit(useSplitViewStore.getState().groups, mainRef);
+  if (panes.includes(key)) return true;
+  const targetPane = panes.at(-1);
+  return targetPane === undefined
+    ? false
+    : placePaneInSplit({ key, targetPane, zone: "right", mainRef });
+}
+
+/** Drops a pane from every split, as when its component is deleted. */
+export function forgetPane(key: string) {
+  useSplitViewStore.setState((state) => ({
+    groups: state.groups.map((group) => withoutPane(group, key)).filter(isSplit),
+  }));
+}
+
+/** The thread to open so that the split holding `key` shows, when one holds it. */
+export function groupThreadFor(key: string): ScopedThreadRef | null {
+  const group = useSplitViewStore.getState().groups.find((g) => g.panes.includes(key));
+  for (const pane of group?.panes ?? []) {
+    const ref = paneThreadRef(pane);
+    if (ref !== null) return ref;
+  }
+  return null;
+}
+
+export function placePaneInSplit(input: {
+  readonly key: string;
+  readonly targetPane: string;
+  readonly zone: SplitDropZone;
+  readonly mainRef: ScopedThreadRef | null;
+}): boolean {
+  const key = input.key;
   const mainKey = input.mainRef === null ? null : scopedThreadKey(input.mainRef);
   const mainPane = mainKey ?? MAIN_PANE;
   const targetPane = input.targetPane === MAIN_PANE ? mainPane : input.targetPane;
@@ -172,14 +253,47 @@ export function placeThreadInSplit(input: {
         const panes = [...group.panes];
         panes[index] = key;
         const { [targetPane]: weight, ...weights } = group.weights;
-        return { panes, weights: weight === undefined ? weights : { ...weights, [key]: weight } };
+        const rename = (pane: string) => (pane === targetPane ? key : pane);
+        return {
+          panes,
+          weights: weight === undefined ? weights : { ...weights, [key]: weight },
+          below: Object.fromEntries(
+            Object.entries(group.below ?? {}).map(([pane, over]) => [rename(pane), rename(over)]),
+          ),
+        };
       }
       if (group.panes.length >= MAX_PANES) return null;
+      if (input.zone === "top" || input.zone === "bottom") {
+        const below = { ...group.below };
+        if (input.zone === "bottom") {
+          // Anything already under the target now sits under the new pane.
+          for (const [pane, over] of Object.entries(below))
+            if (over === targetPane) below[pane] = key;
+          below[key] = targetPane;
+        } else {
+          const above = below[targetPane];
+          if (above !== undefined) below[key] = above;
+          below[targetPane] = key;
+        }
+        const panes =
+          input.zone === "bottom"
+            ? [...group.panes.slice(0, index + 1), key, ...group.panes.slice(index + 1)]
+            : [...group.panes.slice(0, index), key, ...group.panes.slice(index)];
+        // A pane placed above the column's head takes over that column's width.
+        const { [targetPane]: width, ...weights } = group.weights;
+        const head = input.zone === "top" && group.below?.[targetPane] === undefined;
+        return {
+          panes,
+          below,
+          weights: head && width !== undefined ? { ...weights, [key]: width } : group.weights,
+        };
+      }
       const at = input.zone === "left" ? index : index + 1;
       const half = (group.weights[targetPane] ?? 1) / 2;
       return {
         panes: [...group.panes.slice(0, at), key, ...group.panes.slice(at)],
         weights: { ...group.weights, [targetPane]: half, [key]: half },
+        ...(group.below === undefined ? {} : { below: group.below }),
       };
     },
     key,

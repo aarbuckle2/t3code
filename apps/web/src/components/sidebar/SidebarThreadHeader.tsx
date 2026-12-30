@@ -1,5 +1,6 @@
+import { SidebarCreateMenu } from "../../fork/components/SidebarComponents";
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "lucide-react";
 import {
   useState,
   type ComponentProps,
@@ -22,7 +23,6 @@ export interface SidebarThreadHeaderProps {
   navigation: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
-  newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
   showNewThreadInProjectHint: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -42,9 +42,6 @@ export function SidebarThreadHeader({
   navigation,
   onNewThread,
   newThreadDisabled,
-  newThreadShortcutLabel,
-  newThreadInProjectShortcutLabel,
-  showNewThreadInProjectHint,
   searchInputRef,
   searchQuery,
   onSearchQueryChange,
@@ -66,15 +63,27 @@ export function SidebarThreadHeader({
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists =
     activeSearchResultIndex >= 0 && activeSearchResultIndex < searchResultCount;
-  const newThreadLabel = newThreadShortcutLabel
-    ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
-    : gt`New thread`;
 
   return (
     // The window drags by this row now that the title row above it is gone.
     <div className="drag-region isolate flex items-center">
       {/* The window's own sidebar toggle floats here. */}
       <div aria-hidden className="mr-1 size-7 shrink-0" />
+      <div
+        data-sidebar-search-actions=""
+        data-collapsed={searchOpen || undefined}
+        inert={searchOpen}
+        className="flex shrink-0 items-center overflow-hidden"
+      >
+        {navigation}
+        <SidebarHeaderIconButton
+          label={gt`Search threads`}
+          onClick={() => searchInputRef.current?.focus()}
+        >
+          <SearchIcon />
+        </SidebarHeaderIconButton>
+        {hasProjects && !projectsHidden ? projectScope : null}
+      </div>
       <div
         data-sidebar-search=""
         data-open={searchOpen || undefined}
@@ -131,35 +140,10 @@ export function SidebarThreadHeader({
         inert={searchOpen}
         className="flex shrink-0 items-center overflow-hidden"
       >
-        <SidebarHeaderIconButton
-          label={gt`Search threads`}
-          onClick={() => searchInputRef.current?.focus()}
-        >
-          <SearchIcon />
-        </SidebarHeaderIconButton>
-        {hasProjects && !projectsHidden ? projectScope : null}
-        <SidebarHeaderIconButton
-          label={gt`New thread`}
-          tooltip={
-            showNewThreadInProjectHint ? (
-              <span className="flex flex-col gap-0.5">
-                <span>{newThreadLabel}</span>
-                <span className="text-muted-foreground">
-                  {newThreadInProjectShortcutLabel
-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
-                    : gt`New thread in current project: Shift+click`}
-                </span>
-              </span>
-            ) : (
-              newThreadLabel
-            )
-          }
-          disabled={newThreadDisabled}
-          onClick={onNewThread}
-        >
-          <SquarePenIcon />
-        </SidebarHeaderIconButton>
-        {navigation}
+        <SidebarCreateMenu
+          onNewThread={() => onNewThread({ shiftKey: false } as ReactMouseEvent)}
+          newThreadDisabled={newThreadDisabled}
+        />
       </div>
     </div>
   );

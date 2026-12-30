@@ -45,9 +45,10 @@ const PERSON_ONLY_KEYS = new Set([
   "guestSharingEnabled",
   "mcpGatewayEnabled",
   "revokeCodexMcpToolApprovals",
+  "componentGroups",
 ]);
 // The mailbox itself is not a setting anyone reads.
-const HIDDEN_KEYS = ["agentClientSettings", "agentClientSettingsSetAt"];
+const HIDDEN_KEYS = ["agentClientSettings", "agentClientSettingsSetAt", "componentGroups"];
 
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
