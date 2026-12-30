@@ -23,15 +23,14 @@ import {
   useSplitDropHover,
 } from "./splitDrop";
 import {
-  MAIN_PANE,
   MAX_PANES,
   closeSplitPane,
   paneThreadRef,
+  pinMainPane,
   placeThreadInSplit,
   resizePanes,
-  swapWithMain,
   useSplitViewStore,
-  visiblePanes,
+  visibleSplit,
 } from "./splitViewStore";
 
 /**
@@ -49,16 +48,14 @@ export function SplitViewLayout({
   const rootRef = useRef<HTMLDivElement>(null);
   const storedPanes = useSplitViewStore((state) => state.panes);
   const weights = useSplitViewStore((state) => state.weights);
-  const panes = visiblePanes(
-    storedPanes.includes(MAIN_PANE) ? storedPanes : [MAIN_PANE, ...storedPanes],
-    mainRef,
-  );
+  const split = visibleSplit(storedPanes, mainRef);
+  const panes = split.panes;
 
   const openInMain = (threadRef: ScopedThreadRef) =>
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
 
   const handleDrop = useEffectEvent((detail: SplitDropDetail) => {
-    if (detail.paneId === MAIN_PANE && detail.zone === "center") {
+    if (detail.paneId === split.main && detail.zone === "center") {
       openInMain(detail.threadRef);
       return;
     }
@@ -111,7 +108,7 @@ export function SplitViewLayout({
   return (
     <div ref={rootRef} className="flex h-full min-h-0 w-full min-w-0 overflow-x-auto">
       {panes.flatMap((paneId, index) => {
-        const threadRef = paneThreadRef(paneId);
+        const threadRef = paneId === split.main ? null : paneThreadRef(paneId);
         const pane = (
           <div
             key={paneId}
@@ -129,7 +126,7 @@ export function SplitViewLayout({
                 threadRef={threadRef}
                 last={paneId === lastPane}
                 onMakeMain={() => {
-                  swapWithMain(paneId, mainRef);
+                  pinMainPane(mainRef);
                   openInMain(threadRef);
                 }}
                 onClose={() => closeSplitPane(paneId)}

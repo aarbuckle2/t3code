@@ -4199,7 +4199,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
+                    const firstShownItem = sidebarListItems.find(
+                      (item) =>
+                        item.kind !== "marker" ||
+                        (item.marker.endsWith("-header") && item.marker !== "pinned-header"),
+                    );
+                    const startsWithCard =
+                      draftIds.length > 0 ||
+                      (firstShownItem !== undefined && firstShownItem.kind !== "marker");
                     const items: ReactNode[] = [
+                      // With the row's own margin and the list gap, the first card sits as far below the header as from the sides.
+                      startsWithCard ? (
+                        <li key="top-inset" aria-hidden className="h-[5px] list-none" />
+                      ) : null,
                       <SidebarDraftBlock
                         key="draft-sessions"
                         draftIds={draftIds}

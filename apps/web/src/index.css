@@ -2933,3 +2933,27 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Fork: sidebar threads that share a split draw as one card. */
+[data-split-member] > [data-sidebar-row] {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+}
+[data-split-member] > [data-sidebar-row]:not([aria-current]) {
+  background-color: var(--color-sidebar-row-hover);
+}
+[data-split-member]:has(+ [data-split-member]) {
+  padding-bottom: 0;
+}
+[data-split-member]:has(+ [data-split-member]) > [data-sidebar-row] {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+[data-split-member] + [data-split-member] {
+  margin-top: -1px;
+  padding-top: 0;
+}
+[data-split-member] + [data-split-member] > [data-sidebar-row] {
+  border-top: 1px solid var(--color-border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
