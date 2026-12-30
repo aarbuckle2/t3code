@@ -129,6 +129,7 @@ import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import { TimelineMinimap } from "./TimelineMinimap";
+import { TIMELINE_MINIMAP_OFFERED } from "../../fork/triage";
 import {
   type TimelineRowSharedState,
   type TimelineRowActivityState,
@@ -1978,7 +1979,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
-            {timelineScrollNode ? (
+            {TIMELINE_MINIMAP_OFFERED && timelineScrollNode ? (
               <TimelineMinimap
                 ref={minimapRef}
                 scrollNode={timelineScrollNode}
